@@ -7,6 +7,7 @@
   const S = isNode ? require('../js/scheduler.js') : root.KSScheduler;
   const Csv = isNode ? require('../js/csv.js') : root.KSCsv;
   const Rules = isNode ? require('../js/rules.js') : root.KSRules;
+  const Ver = isNode ? require('../js/version.js') : root.KSVersion;
   const St = isNode ? require('../js/storage.js') : root.KSStorage;
 
   const results = [];
@@ -680,6 +681,11 @@
     assert(!('priority' in y) && !('minPerMonth' in y), JSON.stringify(y));
     eq(z.priority, 'contract');
     eq(z.minPerMonth, 0);
+  });
+
+  test('Verzija: semver in veljaven datum', () => {
+    assert(/^\d+\.\d+\.\d+$/.test(Ver.VERSION), 'VERSION ' + Ver.VERSION);
+    assert(/^\d{4}-\d{2}-\d{2}$/.test(Ver.DATE) && S.addDays(Ver.DATE, 0) === Ver.DATE, 'DATE ' + Ver.DATE);
   });
 
   // ---------- izpis ----------

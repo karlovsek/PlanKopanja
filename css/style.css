@@ -30,7 +30,8 @@ header {
   background: #24292f;
   color: #fff;
 }
-header h1 { font-size: 1.25rem; margin: 0; }
+header h1 { font-size: 1.25rem; margin: 0; white-space: nowrap; }
+header .app-version { font-size: 0.75rem; font-weight: 400; color: #8c959f; margin-left: 0.3rem; }
 nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 nav button {
   background: transparent;

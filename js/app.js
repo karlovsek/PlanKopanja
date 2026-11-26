@@ -6,6 +6,7 @@
   const Store = window.KSStorage;
   const Csv = window.KSCsv;
   const Rules = window.KSRules;
+  const Version = window.KSVersion;
 
   const WD_ORDER = [1, 2, 3, 4, 5, 6, 0];
   const WD_SHORT = ['Ned', 'Pon', 'Tor', 'Sre', 'Čet', 'Pet', 'Sob'];
@@ -1434,6 +1435,8 @@
   });
 
   // ---------- zagon ----------
+  $('#app-version').textContent = 'v' + Version.VERSION;
+  $('#app-version').title = 'Verzija ' + Version.VERSION + ' (' + fmtDate(Version.DATE) + ')';
   $$('.weekdays').forEach(renderWeekdayBoxes);
   // Posamezni dnevi v filtru »Dovoljeni dnevi« (za »vsi« in »Samo omejeni«, ki sta v index.html).
   const wdFilter = $('#tab-persons [data-filter=weekdays]');

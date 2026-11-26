@@ -19,8 +19,9 @@ directly (`file://`), so **no ES modules, no fetch of local files, no CDN** — 
 ## Architecture
 
 Scripts load in this order in `index.html`: `holidays.js` → `scheduler.js` → `storage.js` → `rules.js` → `csv.js` →
-`app.js`. Each file is an IIFE. `holidays.js`, `scheduler.js`, `rules.js` and `csv.js` are DOM-free and are what the
-tests cover; keep them that way. In the browser they expose `KSHolidays`, `KSScheduler`, `KSRules`, `KSCsv` on
+`version.js` → `app.js`. Each file is an IIFE. `holidays.js`, `scheduler.js`, `rules.js`, `csv.js` and `version.js` are
+DOM-free and are what the tests cover; keep them that way. In the browser they expose `KSHolidays`, `KSScheduler`,
+`KSRules`, `KSCsv`, `KSVersion` on
 `window`; under Node they export the same
 API via `module.exports` instead, so the tests can `require` them. `storage.js` (`KSStorage`: `localStorage`, JSON
 export/import via `document`, `Blob`, `FileReader`) uses browser APIs only inside its functions, never at load, so it
@@ -64,6 +65,9 @@ section, each with a validity period `{ id, from, to, text }` (`from` is require
   without gaps. Keep numbers in rule texts tied to these named helpers rather than inline literals in `scheduler.js`.
 
 ## Conventions
+
+- Version: `js/version.js` (`VERSION` semver + `DATE`), shown in the header next to »Plan kopanja«. Bump it when
+  releasing a change to users (fix → patch, new feature → minor) and set `DATE` to that day.
 
 - Line endings: `.gitattributes` (`* text=auto eol=crlf`) stores every text file as **LF in the repo** and checks it
   out as **CRLF in the working tree**, regardless of `core.autocrlf`. Git converts on commit, so the endings of edited

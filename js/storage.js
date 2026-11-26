@@ -13,8 +13,10 @@
   // Starejši format (capacityPerDay, excludedWeekdays, skipHolidays, extraExcludedDates)
   // → kapaciteta po vrsti dneva + izjeme po datumih.
   function normalizeCorridor(c) {
-    if (c.capacity && c.dayOverrides) return c;
     const out = Object.assign({}, c);
+    // Najmanj kopanj na mesec na osebo (celo število 0–31); manjkajoče ali neveljavno → privzeto.
+    out.minPerMonth = S.corridorMinPerMonth(c);
+    if (c.capacity && c.dayOverrides) return out;
     if (!out.capacity) {
       const per = parseInt(c.capacityPerDay, 10);
       const excl = c.excludedWeekdays || [];
@@ -49,6 +51,13 @@
       // Npr. niz "1,3" bi z .includes() napačno ujemal; prazno polje = vsi dnevi (kot pri novi osebi).
       out.allowedWeekdays = [];
     }
+    // Pomembnost: 'high' | 'contract'; običajna (ali neveljavna) se ne shrani.
+    if (p.priority === 'high' || p.priority === 'contract') out.priority = p.priority;
+    else delete out.priority;
+    // Prepis minimuma na mesec (0–31); neveljaven se izbriše (velja hodnik).
+    const min = S.toMin(p.minPerMonth);
+    if (min === null) delete out.minPerMonth;
+    else out.minPerMonth = min;
     return out;
   }
 

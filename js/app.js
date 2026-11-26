@@ -213,7 +213,7 @@
     const tbody = $('#corridor-rows');
     tbody.innerHTML = '';
     if (!state.corridors.length) {
-      tbody.appendChild(el('tr', { class: 'empty' }, [el('td', { colspan: 7, text: 'Ni še nobenega hodnika.' })]));
+      tbody.appendChild(el('tr', { class: 'empty' }, [el('td', { colspan: 8, text: 'Ni še nobenega hodnika.' })]));
     }
     state.corridors.slice().sort(byName).forEach(c => {
       tbody.appendChild(el('tr', {}, [
@@ -221,6 +221,7 @@
         el('td', { text: String(S.defaultCapacity(c, 'weekday')) }),
         el('td', { text: String(S.defaultCapacity(c, 'saturday')) }),
         el('td', { text: String(S.defaultCapacity(c, 'sundayHoliday')) }),
+        el('td', { text: S.corridorMinPerMonth(c) ? String(S.corridorMinPerMonth(c)) : 'brez' }),
         el('td', { text: overrideList(c) || '–' }),
         el('td', { text: String(personsOf(c.id).length) }),
         el('td', { class: 'actions' }, [
@@ -242,6 +243,7 @@
     corridorForm.capWeekday.value = S.DEFAULT_CAPACITY.weekday;
     corridorForm.capSaturday.value = S.DEFAULT_CAPACITY.saturday;
     corridorForm.capSundayHoliday.value = S.DEFAULT_CAPACITY.sundayHoliday;
+    corridorForm.minPerMonth.value = S.DEFAULT_MIN_PER_MONTH;
     $('#corridor-form-title').textContent = 'Nov hodnik';
     $('.form-error', corridorForm).hidden = true;
   }
@@ -252,6 +254,7 @@
     corridorForm.capWeekday.value = S.defaultCapacity(c, 'weekday');
     corridorForm.capSaturday.value = S.defaultCapacity(c, 'saturday');
     corridorForm.capSundayHoliday.value = S.defaultCapacity(c, 'sundayHoliday');
+    corridorForm.minPerMonth.value = S.corridorMinPerMonth(c);
     corridorForm.dayOverrides.value = overrideList(c, '\n');
     $('#corridor-form-title').textContent = 'Uredi hodnik: ' + c.name;
   }
@@ -293,7 +296,8 @@
     const data = {
       name: f.name.value.trim(),
       capacity: { weekday: cap(f.capWeekday), saturday: cap(f.capSaturday), sundayHoliday: cap(f.capSundayHoliday) },
-      dayOverrides: overrides
+      dayOverrides: overrides,
+      minPerMonth: Math.min(S.MAX_MIN_PER_MONTH, cap(f.minPerMonth))
     };
     const existing = corridorById(f.id.value);
     if (existing) Object.assign(existing, data);
@@ -394,11 +398,11 @@
     list.forEach(p => {
       const future = (p.blockedDates || []).filter(d => d >= today);
       tbody.appendChild(el('tr', { class: p.active === false ? 'inactive' : '' }, [
-        el('td', {}, [p.name, future.length
+        el('td', {}, [p.name, priorityTag(p), future.length
           ? el('span', { class: 'blocked-mark no-print', title: 'Ima omejitve: ' + rangeText(S.groupDateRanges(future)[0]), text: ' ⊘' })
           : null]),
         el('td', { text: p.room || '' }),
-        el('td', { text: 'vsakih ' + S.intervalOf(p) + ' dni' }),
+        el('td', { text: intervalText(p) }),
         el('td', { text: weekdayList(p.allowedWeekdays) || 'vsi' }),
         el('td', { text: p.active === false ? 'ne' : 'da' }),
         el('td', { text: p.note || '' }),
@@ -408,6 +412,20 @@
         ])
       ]));
     });
+  }
+
+  // Oznaka pomembnosti ob imenu (običajna nima oznake).
+  function priorityTag(p) {
+    const pr = S.priorityOf(p);
+    if (pr === 'normal') return null;
+    return el('span', { class: 'priority-tag', text: pr === 'high' ? ' ★ visoka' : ' pogodba' });
+  }
+
+  // Interval osebe za seznam; prepisan minimum na mesec je dodan.
+  function intervalText(p) {
+    if (S.isContract(p)) return 'vsak dovoljen dan';
+    const own = S.toMin(p.minPerMonth);
+    return 'vsakih ' + S.intervalOf(p) + ' dni' + (own === null ? '' : ', najmanj ' + own + '× na mesec');
   }
 
   $$('#tab-persons button.sort').forEach(b => b.addEventListener('click', () => {
@@ -428,6 +446,8 @@
     personForm.reset();
     personForm.id.value = '';
     personForm.intervalDays.value = S.DEFAULT_INTERVAL;
+    personForm.priority.value = 'normal';
+    personForm.minPerMonth.value = '';
     $('#interval-hint').hidden = true;
     $('#person-form-title').textContent = 'Nova oseba';
     $('.save-next', personForm).hidden = false;
@@ -439,6 +459,7 @@
     formBlocked = new Set();
     $('#absence-error').hidden = true;
     renderAbsenceList();
+    updatePriorityFields();
   }
 
   function editPerson(p) {
@@ -448,6 +469,9 @@
     f.room.value = p.room || '';
     f.note.value = p.note || '';
     f.intervalDays.value = S.intervalOf(p);
+    f.priority.value = S.priorityOf(p);
+    const ownMin = S.toMin(p.minPerMonth);
+    f.minPerMonth.value = ownMin === null ? '' : ownMin;
     setWeekdays($('.weekdays', f), p.allowedWeekdays);
     f.active.checked = p.active !== false;
     $('#person-form-title').textContent = 'Uredi osebo: ' + p.name;
@@ -457,7 +481,24 @@
     $('.move-corridor', f).hidden = state.corridors.length < 2;
     formBlocked = new Set(p.blockedDates || []);
     renderAbsenceList();
+    updatePriorityFields();
   }
+
+  // Pri pogodbi interval in minimum ne veljata; interval se nastavi na 7 (vsak teden), da ob morebitnem preklopu
+  // nazaj na običajno ne ostane umetna vrednost (npr. 2). Namig za minimum pokaže vrednost hodnika.
+  function updatePriorityFields() {
+    const f = personForm;
+    const contract = f.priority.value === 'contract';
+    if (contract) f.intervalDays.value = 7;
+    f.intervalDays.disabled = contract;
+    f.minPerMonth.disabled = contract;
+    $('#contract-hint').hidden = !contract;
+    $('#weekdays-error').hidden = true;
+    const c = corridorById(f.corridorId.value);
+    f.minPerMonth.placeholder = 'po hodniku: ' + S.corridorMinPerMonth(c || {});
+  }
+  personForm.priority.addEventListener('change', updatePriorityFields);
+  personForm.corridorId.addEventListener('change', updatePriorityFields);
 
   // Obdobje { from, to } kot »30. 10. 2026 – 2. 11. 2026 (4 dni)« oz. »3. 11. 2026« za en dan.
   function rangeText(r) {
@@ -525,6 +566,8 @@
   $('.weekdays', personForm).addEventListener('change', () => {
     const hint = $('#interval-hint');
     const days = getWeekdays($('.weekdays', personForm));
+    $('#weekdays-error').hidden = true;
+    if (personForm.priority.value === 'contract') return;
     if (days.length === 1 && +personForm.intervalDays.value === S.DEFAULT_INTERVAL) {
       personForm.intervalDays.value = '7';
       hint.textContent = `Samo ${WD_SHORT[days[0]].toLowerCase()} → interval nastavljen na 7 dni (vsak teden). Po potrebi ga spremenite.`;
@@ -539,12 +582,23 @@
     const f = personForm;
     if (!currentCorridorId()) return;
     if (!f.name.value.trim()) { f.name.value = ''; f.name.reportValidity(); return; }
+    const priority = f.priority.value;
+    const allowedWeekdays = getWeekdays($('.weekdays', f));
+    if (priority === 'contract' && !allowedWeekdays.length) {
+      const err = $('#weekdays-error');
+      err.textContent = 'Pri pogodbi izberite vsaj en dovoljen dan v tednu (sicer bi bilo kopanje vsak dan).';
+      err.hidden = false;
+      $('.weekdays input', f).focus();
+      return;
+    }
     const data = {
       name: f.name.value.trim(),
       room: f.room.value.trim(),
       note: f.note.value.trim(),
       intervalDays: S.intervalOf({ intervalDays: f.intervalDays.value }),
-      allowedWeekdays: getWeekdays($('.weekdays', f)),
+      allowedWeekdays,
+      priority,
+      minPerMonth: S.toMin(f.minPerMonth.value),
       active: f.active.checked,
       blockedDates: [...formBlocked].sort(),
       corridorId: f.corridorId.value
@@ -558,8 +612,12 @@
     }
     const oldBlocked = new Set((existing && existing.blockedDates) || []);
     const changed = data.blockedDates.filter(d => !oldBlocked.delete(d)).concat([...oldBlocked]);
-    if (existing) Object.assign(existing, data);
-    else state.persons.push(Object.assign({ id: newId() }, data));
+    const target = existing || { id: newId() };
+    Object.assign(target, data);
+    // Običajna pomembnost in minimum po hodniku se ne shranita (kot pri normalize).
+    if (target.priority === 'normal') delete target.priority;
+    if (target.minPerMonth === null) delete target.minPerMonth;
+    if (!existing) state.persons.push(target);
     saveClearUndo();
     render();
     // Spremenjene omejitve v mesecu, ki že ima razpored, se upoštevajo šele ob ponovni sestavi.
@@ -982,9 +1040,17 @@
     const box = $('#schedule-summary');
     box.appendChild(el('h3', { text: 'Povzetek' }));
     const [y, m] = ym();
-    const last = S.knownLastBaths(persons, state.schedules, S.monthDays(y, m)[0]);
+    const monthAll = S.monthDays(y, m);
+    const c = corridorById(currentCorridorId());
+    const last = S.knownLastBaths(persons, state.schedules, monthAll[0]);
     const rows = persons.map(p => {
       const ds = Object.keys(days).filter(d => days[d].includes(p.id)).sort();
+      // Število kopanj / minimum (pogodba: / dovoljeni veljavni dnevi); vrstica pod minimumom je obarvana.
+      const contract = S.isContract(p);
+      const target = contract ? monthAll.filter(d => S.isAvailable(c, p, d)).length : S.minPerMonthOf(c, p);
+      const countText = contract ? ds.length + ' / ' + target + ' (pogodba)'
+        : target ? ds.length + ' / ' + target : String(ds.length);
+      const below = p.active !== false && ds.length < target;
       // Število dni med zaporednimi kopanji; prvi razmik (v oklepaju) je od kopanja v prejšnjem mesecu.
       const gapCells = [];
       S.bathGaps(p, last[p.id], ds).forEach((g, i) => {
@@ -995,20 +1061,22 @@
           text: g.fromPrev ? '(' + g.days + ')' : String(g.days)
         }));
       });
-      return el('tr', { class: p.active === false ? 'inactive' : '' }, [
-        el('td', { text: p.name }),
+      return el('tr', { class: [p.active === false ? 'inactive' : '', below ? 'below-min' : ''].join(' ').trim() }, [
+        el('td', {}, [p.name, priorityTag(p)]),
         el('td', { text: p.room || '' }),
-        el('td', { text: String(S.intervalOf(p)) }),
-        el('td', { text: String(ds.length) }),
+        el('td', { text: contract ? '–' : String(S.intervalOf(p)) }),
+        el('td', { class: 'count', text: countText }),
         el('td', { text: ds.map(d => S.shortDate(d)).join(', ') }),
         el('td', {}, gapCells)
       ]);
     });
     const gapsHint = 'V oklepaju: od zadnjega kopanja v prejšnjem mesecu. ' +
       'Oranžno: daljši od intervala, sivo: krajši od polovice intervala.';
+    const countHint = 'Razporejena kopanja / najmanj na mesec (pri pogodbi: dovoljeni dnevi). ' +
+      'Obarvano: manj od minimuma.';
     box.appendChild(el('table', { class: 'list' }, [
       el('thead', {}, [el('tr', {}, ['Ime', 'Soba', 'Interval', 'Št. kopanj', 'Datumi', 'Razmak med datumi']
-        .map(t => el('th', { text: t, title: t === 'Razmak med datumi' ? gapsHint : null })))]),
+        .map(t => el('th', { text: t, title: t === 'Razmak med datumi' ? gapsHint : t === 'Št. kopanj' ? countHint : null })))]),
       el('tbody', {}, rows)
     ]));
   }

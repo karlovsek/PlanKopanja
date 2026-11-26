@@ -29,9 +29,24 @@
       text: 'Dan s kapaciteto 0 ni veljaven za kopanje in se pri sestavi preskoči.' }
   ] },
   { section: 'Osebe', rules: [
-    { id: 'interval', from: START,
+    { id: 'interval', from: START, to: '2026-11-25',
       text: 'Vsaka oseba ima interval kopanja v dnevih (privzeto 10, najmanj 1). Želeni razmik med dvema ' +
         'kopanjema je enak intervalu.' },
+    { id: 'interval', from: '2026-11-26',
+      text: 'Vsaka oseba ima interval kopanja v dnevih (privzeto 10, najmanj 1). Želeni razmik med dvema ' +
+        'kopanjema je enak intervalu. Pri osebah s pogodbo se interval ne uporablja.' },
+    { id: 'pomembnost', from: '2026-11-26',
+      text: 'Vsaka oseba ima pomembnost: običajna, visoka ali pogodba. Visoka pomembnost pri razvrščanju ' +
+        'podvoji zamudo (utež 2) in ima prednost pri enakem roku ali v stiski minimuma.' },
+    { id: 'najmanj-na-mesec', from: '2026-11-26',
+      text: 'Hodnik ima najmanjše število kopanj na mesec na osebo (privzeto 3, 0 = brez minimuma); pri ' +
+        'osebi ga lahko prepišemo. Minimum ima prednost pred točnim držanjem intervala: oseba se lahko ' +
+        'kopa prej, kot bi se po intervalu, a ne prej kot polovico intervala (zaokroženo navzgor) po ' +
+        'prejšnjem kopanju.' },
+    { id: 'pogodba', from: '2026-11-26',
+      text: 'Oseba s pogodbo se kopa vsak veljaven dan, ki ji je dovoljen (dovoljeni dnevi v tednu, brez ' +
+        'omejitev). Pri sestavi se vpiše kot zaklenjen termin – mesto zasede pred vsemi drugimi, tudi če ' +
+        'jih je več kot kapacitete (napako pokaže analiza). Interval in minimum zanjo ne veljata.' },
     { id: 'dovoljeni-dnevi', from: START,
       text: 'Oseba ima lahko izbrane dovoljene dneve v tednu; če ni izbran noben, so dovoljeni vsi dnevi. ' +
         'Na nedovoljen dan se oseba ne razporedi.' },
@@ -81,10 +96,16 @@
     { id: 'kandidati', from: START, to: '2026-10-11',
       text: 'Razpored se sestavlja po veljavnih dnevih meseca od prvega do zadnjega. Kandidati za dan so ' +
         'aktivne osebe, ki jim je ta dan dovoljen in jim je rok že potekel ali poteče ta dan.' },
-    { id: 'kandidati', from: '2026-10-12',
+    { id: 'kandidati', from: '2026-10-12', to: '2026-11-25',
       text: 'Razpored se sestavlja po veljavnih dnevih meseca od prvega (pri sestavi od izbranega dne od tega ' +
         'dne) do zadnjega. Kandidati za dan so aktivne osebe, ki jim je ta dan dovoljen in jim je rok že ' +
         'potekel ali poteče ta dan.' },
+    { id: 'kandidati', from: '2026-11-26',
+      text: 'Razpored se sestavlja po veljavnih dnevih meseca od prvega (pri sestavi od izbranega dne od tega ' +
+        'dne) do zadnjega. Kandidati za dan so aktivne osebe brez pogodbe, ki jim je ta dan dovoljen in jim je ' +
+        'rok že potekel ali poteče ta dan. Rok je zgodnejši od roka po intervalu in roka minimuma (zadnjega ' +
+        'dne, ko mora oseba začeti, da do konca meseca z razmikom vsaj polovice intervala še doseže ' +
+        'minimum). Rok minimuma velja šele, ko je od prejšnjega kopanja minila vsaj polovica intervala.' },
     { id: 'sestava-od-dne', from: '2026-10-12',
       text: 'Razpored lahko sestavimo od izbranega dne naprej: dnevi pred njim ostanejo nespremenjeni (tudi ročni ' +
         'popravki in zaklepi), rok osebe se izračuna tudi iz teh dni, osebe brez zgodovine pa dobijo prvi rok ' +
@@ -94,10 +115,17 @@
         'po roku vsaj toliko dni, kot bi bila zdaj prezgodaj. Oseba z rokom na nedeljo je tako kandidat že ' +
         'v soboto; ali dobi mesto, je odvisno od kapacitete in vrstnega reda, sicer gre na drug dan ' +
         '(zaradi pogleda naprej lahko tudi v petek ali pa v ponedeljek).' },
-    { id: 'vrstni-red', from: START,
+    { id: 'vrstni-red', from: START, to: '2026-11-25',
       text: 'Kandidati se razvrstijo po zamudi (največja najprej), nato po številu dovoljenih dni v mesecu ' +
         '(manj najprej), nato po imenu. Izbere se jih največ toliko, kolikor je kapaciteta dneva.' },
-    { id: 'pogled-naprej', from: START,
+    { id: 'vrstni-red', from: '2026-11-26',
+      text: 'Najprej so kandidati v stiski minimuma: tisti, ki jim je rok minimuma potekel, in vsi pod ' +
+        'minimumom, kadar osebe pod minimumom v naslednjih dneh meseca ne bi dobile dovolj mest (med njimi ' +
+        'najprej višja pomembnost, nato zgodnejši rok minimuma, nato manj preostalih možnih dni). Nato ostali ' +
+        'po uteženi zamudi (zamuda × utež pomembnosti, utež le pri zamudi), nato po številu dovoljenih dni v ' +
+        'mesecu (manj najprej), nato po imenu. Izbere se jih največ toliko, kolikor je prostih mest ' +
+        '(kapaciteta dneva brez zaklenjenih in pogodbenih terminov).' },
+    { id: 'pogled-naprej', from: START, to: '2026-11-25',
       text: 'Če ostanejo prosta mesta, se pregledajo naslednji 4 veljavni dnevi (iz naslednjega meseca le tisti ' +
         'v njegovih prvih 8 dneh). Za ta obdobja se primerja, koliko oseb bo do tedaj potrebovalo mesto (z rokom ' +
         'do tega dne, vključno z osebami v zamudi, ki danes niso dobile mesta), s številom mest. Če bo mest ' +
@@ -105,6 +133,15 @@
         'prostih): izmed oseb, ki jim je današnji dan dovoljen in jim rok poteče v največ max(1, ⌊interval / 5⌋) ' +
         'dneh (pri intervalu 10 torej v 2 dneh) – najprej tiste z najbližjim rokom, nato tiste z več dovoljenimi ' +
         'dnevi, nato po imenu. Malo prej je bolje kot zamuda.' },
+    { id: 'pogled-naprej', from: '2026-11-26',
+      text: 'Če ostanejo prosta mesta, se pregledajo naslednji 4 veljavni dnevi (iz naslednjega meseca le tisti ' +
+        'v njegovih prvih 8 dneh). Za ta obdobja se primerja, koliko oseb bo do tedaj potrebovalo mesto (z rokom ' +
+        'po intervalu ali rokom minimuma do tega dne, vključno z osebami v zamudi, ki danes niso dobile mesta), s ' +
+        'številom mest (brez zaklenjenih in pogodbenih terminov). Če bo mest premalo, se danes razporedi toliko ' +
+        'dodatnih oseb, kolikor mest bo zmanjkalo (a ne več, kot je danes prostih): izmed oseb, ki jim je ' +
+        'današnji dan dovoljen in jim rok poteče v največ max(1, ⌊interval / 5⌋) dneh (pri intervalu 10 torej ' +
+        'v 2 dneh) – najprej tiste z najbližjim rokom, nato tiste z višjo pomembnostjo, nato tiste z več ' +
+        'dovoljenimi dnevi, nato po imenu. Malo prej je bolje kot zamuda.' },
     { id: 'zaklenjeni-termini', from: '2026-10-12',
       text: 'Zaklenjeni termini (🔒) se pri sestavi ohranijo in zasedejo mesto tisti dan (tudi če je dan ' +
         'nedovoljen ali poln – težave pokaže analiza). Oseba z zaklenjenim terminom ni kandidat na dan, ki je od ' +
@@ -115,13 +152,28 @@
     { id: 'opozorila-vir', from: START,
       text: 'Opozorila se vedno izračunajo iz dejanskega razporeda, tudi ročno popravljenega. Ravni: napaka ' +
         '(rdeče), opozorilo in informacija; informacije se štejejo posebej.' },
-    { id: 'napaka-kapaciteta', from: START,
+    { id: 'napaka-kapaciteta', from: START, to: '2026-11-25',
       text: 'Napaka »Kapaciteta premajhna«: ocena potrebnih kopanj, zaokrožena na celo število (za vsako aktivno ' +
         'osebo, ki ima v mesecu vsaj en veljaven dovoljen dan: dni v mesecu / interval), presega vsoto kapacitet ' +
         'veljavnih dni v mesecu.' },
-    { id: 'napaka-dan-v-tednu', from: START,
+    { id: 'napaka-kapaciteta', from: '2026-11-26',
+      text: 'Napaka »Kapaciteta premajhna«: ocena potrebnih kopanj, zaokrožena na celo število, presega vsoto ' +
+        'kapacitet veljavnih dni v mesecu. Šteje se vsaka aktivna oseba, ki ima v mesecu vsaj en veljaven ' +
+        'dovoljen dan: dni v mesecu / interval, a vsaj minimum (največ toliko, kolikor ima veljavnih dovoljenih ' +
+        'dni); oseba s pogodbo šteje vse svoje veljavne dovoljene dni.' },
+    { id: 'napaka-dan-v-tednu', from: START, to: '2026-11-25',
       text: 'Napaka, ko je na en sam dan v tednu vezanih toliko oseb, da potrebujejo več mest na teden ' +
         '(7 / interval na osebo), kot je privzeta kapaciteta tega dneva.' },
+    { id: 'napaka-dan-v-tednu', from: '2026-11-26',
+      text: 'Napaka, ko je na en dan v tednu vezanih toliko oseb, da potrebujejo več mest na teden, kot je ' +
+        'privzeta kapaciteta tega dneva. Oseba z enim samim dovoljenim dnem šteje 7 / interval, oseba s pogodbo ' +
+        '1 mesto na vsak svoj dovoljeni dan.' },
+    { id: 'napaka-pogodba', from: '2026-11-26',
+      text: 'Napaka, ko oseba s pogodbo na veljaven dan, ki ji je dovoljen, ni razporejena (»manjka pogodbeno ' +
+        'kopanje«).' },
+    { id: 'opozorilo-minimum', from: '2026-11-26',
+      text: 'Opozorilo, ko ima oseba brez pogodbe v mesecu manj kopanj, kot je njen minimum. Če ima v mesecu ' +
+        'manj veljavnih dovoljenih dni, kot je minimum, je le informacija.' },
     { id: 'napaka-dan', from: START,
       text: 'Napaka za dan, ki ni veljaven, a so nanj razporejene osebe, in za dan z več razporejenimi, ' +
         'kot je kapaciteta.' },
@@ -134,15 +186,26 @@
     { id: 'opozorilo-neaktivna', from: START,
       text: 'Opozorilo, ko je razporejena neaktivna oseba, in ko aktivna oseba brez zgodovine v mesecu ni ' +
         'razporejena.' },
-    { id: 'zamuda', from: START,
+    { id: 'zamuda', from: START, to: '2026-11-25',
       text: 'Razmik od prejšnjega kopanja, daljši od intervala, je opozorilo z dnevi zamude – razen če med ' +
         'rokom (tudi če je bil še v prejšnjem mesecu) in tem kopanjem ni bilo nobenega dneva, ko bi se oseba ' +
         'lahko kopala; takrat je le informacija.' },
-    { id: 'prekratek-razmik', from: START,
+    { id: 'zamuda', from: '2026-11-26',
+      text: 'Razmik od prejšnjega kopanja, daljši od intervala, je opozorilo z dnevi zamude – razen če med ' +
+        'rokom (tudi če je bil še v prejšnjem mesecu) in tem kopanjem ni bilo nobenega dneva, ko bi se oseba ' +
+        'lahko kopala; takrat je le informacija. Pri osebah s pogodbo se ne javlja.' },
+    { id: 'prekratek-razmik', from: START, to: '2026-11-25',
       text: 'Informacija, ko je razmik od prejšnjega kopanja krajši od polovice intervala (zaokroženo navzgor).' },
-    { id: 'konec-meseca', from: START,
+    { id: 'prekratek-razmik', from: '2026-11-26',
+      text: 'Informacija, ko je razmik od prejšnjega kopanja krajši od polovice intervala (zaokroženo navzgor). ' +
+        'Pri osebah s pogodbo se ne javlja.' },
+    { id: 'konec-meseca', from: START, to: '2026-11-25',
       text: 'Opozorilo, ko je rok po zadnjem kopanju (lahko tudi iz prejšnjega meseca) na ali pred zadnjim ' +
-        'dovoljenim dnem tega meseca, oseba pa do konca meseca ni več razporejena.' }
+        'dovoljenim dnem tega meseca, oseba pa do konca meseca ni več razporejena.' },
+    { id: 'konec-meseca', from: '2026-11-26',
+      text: 'Opozorilo, ko je rok po zadnjem kopanju (lahko tudi iz prejšnjega meseca) na ali pred zadnjim ' +
+        'dovoljenim dnem tega meseca, oseba pa do konca meseca ni več razporejena. Pri osebah s pogodbo se ne ' +
+        'javlja.' }
   ] },
   { section: 'Ročni popravki', rules: [
     { id: 'rocni-popravki', from: START, to: '2026-10-11',

@@ -68,6 +68,35 @@
   function pullForwardDays(p) { return Math.max(1, Math.floor(intervalOf(p) / 5)); }
   // Razmik, krajši od tega, je »le N dni po prejšnjem kopanju«.
   function shortGap(p) { return Math.ceil(intervalOf(p) / 2); }
+
+  // Pomembnost osebe: 'normal' | 'high' | 'contract' (pogodba: kopanje vsak dovoljen dan).
+  const PRIORITY_WEIGHT = { normal: 1, high: 2 };
+  function priorityOf(p) { return p && (p.priority === 'high' || p.priority === 'contract') ? p.priority : 'normal'; }
+  function isContract(p) { return priorityOf(p) === 'contract'; }
+  function priorityWeight(p) { return PRIORITY_WEIGHT[priorityOf(p)] || 1; }
+
+  // Najmanj kopanj na mesec: oseba (prepis) → hodnik → privzeto; 0 = brez minimuma. Pogodba nima minimuma.
+  const DEFAULT_MIN_PER_MONTH = 3;
+  const MAX_MIN_PER_MONTH = 31;
+  function toMin(v) {
+    const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? +v : NaN);
+    return Number.isInteger(n) && n >= 0 && n <= MAX_MIN_PER_MONTH ? n : null;
+  }
+  function corridorMinPerMonth(corridor) {
+    const n = toMin(corridor && corridor.minPerMonth);
+    return n === null ? DEFAULT_MIN_PER_MONTH : n;
+  }
+  function minPerMonthOf(corridor, p) {
+    if (isContract(p)) return 0;
+    const own = toMin(p && p.minPerMonth);
+    return own === null ? corridorMinPerMonth(corridor) : own;
+  }
+  // Slovnična oblika: 1 kopanje, 2 kopanji, 3 kopanja, 5 kopanj.
+  function nBaths(n) {
+    const r = n % 100;
+    return n + ' ' + (r === 1 ? 'kopanje' : r === 2 ? 'kopanji' : (r === 3 || r === 4) ? 'kopanja' : 'kopanj');
+  }
+
   const DEFAULT_CAPACITY = { weekday: 3, saturday: 1, sundayHoliday: 0 };
 
   function toCap(v, def) {
@@ -251,7 +280,10 @@
     opts = opts || {};
     const all = monthDays(year, month);
     const start = buildStart(year, month, opts.from) || all[0];
-    const active = persons.filter(p => p.corridorId === corridor.id && p.active !== false);
+    const members = persons.filter(p => p.corridorId === corridor.id && p.active !== false);
+    // Pogodbene osebe se ne razporejajo po roku, ampak vsak dovoljen dan (glej fixedOn).
+    const contracts = members.filter(isContract);
+    const active = members.filter(p => !isContract(p));
     const validDays = [];
     const cap = {};
     const days = {};
@@ -268,7 +300,7 @@
     // Zaklenjeni termini: le dnevi tega meseca in aktivne osebe hodnika, brez podvojitev. Pred začetkom sestave
     // ostane zaklep le terminom, ki so ohranjeni.
     const fixed = opts.fixed || {};
-    const activeById = new Map(active.map(p => [p.id, p]));
+    const activeById = new Map(members.map(p => [p.id, p]));
     const locked = {};
     const lockDates = {};
     all.forEach(d => {
@@ -283,14 +315,22 @@
     // Ali ima oseba zaklenjen termin v obdobju (from, to].
     const lockedBetween = (p, from, to) => (lockDates[p.id] || []).some(f => f > from && f <= to);
 
+    // Termini, ki so na dan `d` vnaprej določeni: zaklenjeni in pogodbeni (vsak veljaven dan, ki ga oseba dovoli).
+    const fixedOn = d => {
+      const ids = (locked[d] || []).slice();
+      if (cap[d] > 0) contracts.forEach(p => { if (personAllows(p, d) && !ids.includes(p.id)) ids.push(p.id); });
+      return ids;
+    };
+
     const allowedCount = {};
     active.forEach(p => { allowedCount[p.id] = validDays.filter(d => personAllows(p, d)).length; });
 
     // Roki: iz zgodovine (tudi ohranjenih dni tega meseca) ali enakomerno razporejeni v prvem intervalu od začetka
-    // sestave.
+    // sestave. Pogodbena mesta so že zasedena.
     const last = knownLastBaths(active, schedules, start);
     const due = {};
     const load = {};
+    buildDays.forEach(d => { load[d] = fixedOn(d).length - (locked[d] || []).length; });
     active.forEach(p => {
       if (last[p.id]) {
         due[p.id] = addDays(last[p.id], intervalOf(p));
@@ -314,6 +354,72 @@
         load[best] = (load[best] || 0) + 1;
       });
 
+    // Najmanj kopanj na mesec. Šteje se ohranjene dni pred začetkom sestave, zaklepe in sproti razporejene.
+    const lastBath = Object.assign({}, last);
+    const count = {};
+    const minOf = {};
+    const chain = {};
+    active.forEach(p => {
+      count[p.id] = all.filter(d => d < start && (days[d] || []).includes(p.id)).length + (lockDates[p.id] || []).length;
+      minOf[p.id] = minPerMonthOf(corridor, p);
+      if (!minOf[p.id]) return;
+      // Od konca meseca nazaj: dovoljeni dnevi sestave z razmikom vsaj shortGap (dnevi ob zaklepih ne štejejo).
+      // chain[k] je zadnji dan, ko mora oseba začeti, da do konca meseca še dobi k + 1 kopanj.
+      const gap = shortGap(p);
+      const locks = lockDates[p.id] || [];
+      const ch = [];
+      for (let i = buildDays.length - 1; i >= 0; i--) {
+        const d = buildDays[i];
+        if (!personAllows(p, d) || locks.some(f => Math.abs(diffDays(d, f)) < gap)) continue;
+        if (!ch.length || diffDays(d, ch[ch.length - 1]) >= gap) ch.push(d);
+      }
+      chain[p.id] = ch;
+    });
+    // Rok minimuma: null, če je minimum dosežen (ali ga ni); začetek sestave, če ga ni več mogoče doseči.
+    const quotaDue = p => {
+      const need = minOf[p.id] - count[p.id];
+      if (!(need > 0)) return null;
+      return need <= chain[p.id].length ? chain[p.id][need - 1] : start;
+    };
+    const earlier = (a, b) => (a && a < b ? a : b);
+    const restedOn = (p, d) => !lastBath[p.id] || diffDays(lastBath[p.id], d) >= shortGap(p);
+    // Dnevi sestave, ko se oseba lahko kopa za minimum (dovoljeni, ne preblizu zaklepa).
+    const quotaDays = {};
+    active.forEach(p => {
+      const gap = shortGap(p);
+      const locks = lockDates[p.id] || [];
+      quotaDays[p.id] = buildDays.filter(d => personAllows(p, d) && !locks.some(f => Math.abs(diffDays(d, f)) < gap));
+    });
+    // Ali osebe pod minimumom še dosežejo minimum v dneh po `d` (prosta mesta, razmik vsaj shortGap od zadnjega
+    // kopanja). Upošteva se le toliko kopanj, kolikor jih oseba v teh dneh sploh lahko dobi. Simulacija: dan za
+    // dnem, mesta najprej osebam z najzgodnejšim rokom minimuma.
+    function quotaFitsAfter(d) {
+      const need = {};
+      const next = {};
+      const urgent = active.filter(p => minOf[p.id] - count[p.id] > 0);
+      urgent.forEach(p => {
+        next[p.id] = lastBath[p.id] ? addDays(lastBath[p.id], shortGap(p)) : start;
+        let possible = 0;
+        let from = next[p.id];
+        quotaDays[p.id].forEach(x => { if (x > d && x >= from) { possible++; from = addDays(x, shortGap(p)); } });
+        need[p.id] = Math.min(minOf[p.id] - count[p.id], possible);
+      });
+      const deadline = p => {
+        const ch = chain[p.id];
+        return need[p.id] <= ch.length ? ch[need[p.id] - 1] : start;
+      };
+      for (const x of buildDays) {
+        if (x <= d) continue;
+        let slots = cap[x] - fixedOn(x).length;
+        if (slots <= 0) continue;
+        urgent.filter(p => need[p.id] > 0 && x >= next[p.id] && quotaDays[p.id].includes(x))
+          .sort((a, b) => (deadline(a) < deadline(b) ? -1 : deadline(a) > deadline(b) ? 1 : 0) || byName(a, b))
+          .slice(0, slots)
+          .forEach(p => { need[p.id]--; next[p.id] = addDays(x, shortGap(p)); });
+      }
+      return urgent.every(p => need[p.id] <= 0);
+    }
+
     // Veljavni dnevi sestave + nekaj dni naslednjega meseca (za pogled naprej čez konec meseca).
     const horizon = buildDays.slice();
     for (let i = 1; i <= 2 * LOOKAHEAD_DAYS; i++) {
@@ -325,32 +431,58 @@
     // Pohlepno dan za dnem. Zaklenjen termin se vpiše tudi na dan brez kopanja (napako pokaže analiza).
     all.filter(d => d >= start && (cap[d] > 0 || locked[d])).forEach(d => {
       if (!days[d]) days[d] = [];
-      const fixedHere = (locked[d] || []).map(id => activeById.get(id));
+      const fixedHere = fixedOn(d).map(id => activeById.get(id));
+      // Rok minimuma velja šele, ko je od zadnjega kopanja minilo vsaj shortGap dni (sicer bi bili kopanji
+      // preblizu). effNow: rok za kandidaturo danes, effAhead: rok za povpraševanje v pogledu naprej.
+      const quota = {};
+      const quotaRaw = {};
+      const effNow = {};
+      const effAhead = {};
+      active.forEach(p => {
+        const q = quotaDue(p);
+        quota[p.id] = restedOn(p, d) ? q : null;
+        quotaRaw[p.id] = q;
+        effNow[p.id] = earlier(quota[p.id], due[p.id]);
+        effAhead[p.id] = earlier(q, due[p.id]);
+      });
+      // Če osebe pod minimumom v naslednjih dneh ne bi dobile dovolj mest, so v stiski že danes vse, ki se danes
+      // lahko kopajo (mesta pred osebami, ki minimum že imajo).
+      const pressure = !quotaFitsAfter(d);
       const cands = [];
       active.forEach(p => {
         if (!personAllows(p, d) || fixedHere.includes(p) || waitsForLock(p, d)) return;
-        const late = diffDays(due[p.id], d);
-        let ok = late >= 0;
+        const short = !!quota[p.id] && (d >= quota[p.id] || pressure);
+        const late = diffDays(effNow[p.id], d);
+        let ok = short || late >= 0;
         if (!ok) {
           // Prej, če bi bil naslednji možni dan po roku vsaj toliko, kot bi bili zdaj prezgodaj.
           const n = nextAvailable(corridor, p, d);
           if (n) {
-            const lateThen = diffDays(due[p.id], n);
+            const lateThen = diffDays(effNow[p.id], n);
             ok = lateThen > 0 && lateThen >= -late;
           }
         }
-        if (ok) cands.push({ p, late });
+        if (!ok) return;
+        // Zamuda po intervalu, pri pozitivni zamudi pomnožena z utežjo pomembnosti.
+        const ivLate = diffDays(due[p.id], d);
+        const weighted = ivLate > 0 ? ivLate * priorityWeight(p) : ivLate;
+        const left = short ? buildDays.filter(x => x >= d && personAllows(p, x)).length : 0;
+        cands.push({ p, short, weighted, left, q: quotaRaw[p.id] });
       });
-      cands.sort((a, b) => b.late - a.late
+      // Najprej osebe v stiski minimuma (višja pomembnost, nato manj preostalih dni), nato po uteženi zamudi.
+      cands.sort((a, b) => (b.short - a.short)
+        || (a.short && b.short ? (priorityWeight(b.p) - priorityWeight(a.p)) || (a.q < b.q ? -1 : a.q > b.q ? 1 : 0)
+          || (a.left - b.left) : 0)
+        || b.weighted - a.weighted
         || allowedCount[a.p.id] - allowedCount[b.p.id]
         || byName(a.p, b.p));
-      // Zaklenjeni najprej, preostala mesta kandidatom.
+      // Vnaprej določeni najprej, preostala mesta kandidatom.
       const taken = fixedHere.concat(cands.slice(0, Math.max(0, (cap[d] || 0) - fixedHere.length)).map(c => c.p));
 
       // Pogled naprej: če v naslednjih nekaj veljavnih dneh rokov ne bo mogoče pokriti s
       // kapaciteto, prosta mesta danes zapolni z osebami z najbližjim rokom (malo prej je
-      // bolje kot zamuda). Zaklenjeni termini v prihodnjih dneh so že zasedena mesta, njihove osebe pa niso
-      // v povpraševanju.
+      // bolje kot zamuda). Zaklenjeni in pogodbeni termini v prihodnjih dneh so že zasedena mesta, njihove osebe
+      // pa niso v povpraševanju.
       const free = (cap[d] || 0) - taken.length;
       if (free > 0) {
         const idx = horizon.indexOf(d);
@@ -359,15 +491,16 @@
         let excess = 0;
         let slots = 0;
         ahead.forEach((day, j) => {
-          slots += cap[day] - (locked[day] || []).length;
-          const demand = rest.filter(p => due[p.id] <= day
+          slots += cap[day] - fixedOn(day).length;
+          const demand = rest.filter(p => effAhead[p.id] <= day
             && ahead.slice(0, j + 1).some(x => personAllows(p, x))
             && !lockedBetween(p, d, day)).length;
           excess = Math.max(excess, demand - slots);
         });
         if (excess > 0) {
-          rest.filter(p => personAllows(p, d) && !waitsForLock(p, d) && diffDays(d, due[p.id]) <= pullForwardDays(p))
-            .sort((a, b) => (due[a.id] < due[b.id] ? -1 : due[a.id] > due[b.id] ? 1 : 0)
+          rest.filter(p => personAllows(p, d) && !waitsForLock(p, d) && diffDays(d, effNow[p.id]) <= pullForwardDays(p))
+            .sort((a, b) => (effNow[a.id] < effNow[b.id] ? -1 : effNow[a.id] > effNow[b.id] ? 1 : 0)
+              || priorityWeight(b) - priorityWeight(a)
               || allowedCount[b.id] - allowedCount[a.id] || byName(a, b))
             .slice(0, Math.min(free, excess))
             .forEach(p => taken.push(p));
@@ -377,7 +510,10 @@
       // Rok se šteje od zadnjega kopanja, tudi zaklenjenega.
       taken.forEach(p => {
         days[d].push(p.id);
+        if (isContract(p)) return;
         due[p.id] = addDays(d, intervalOf(p));
+        lastBath[p.id] = d;
+        if (!(locked[d] || []).includes(p.id)) count[p.id]++;
       });
     });
 
@@ -409,20 +545,30 @@
     all.forEach(d => { cap[d] = capacityOn(corridor, d); });
     const validDays = all.filter(d => cap[d] > 0);
 
-    // Kapaciteta skupaj.
+    // Kapaciteta skupaj: na osebo dni v mesecu / interval, a vsaj minimum (največ toliko, kolikor ima dovoljenih
+    // dni); pogodba: vsi njeni dovoljeni veljavni dnevi.
     let needed = 0;
-    active.forEach(p => { if (validDays.some(d => personAllows(p, d))) needed += all.length / intervalOf(p); });
+    active.forEach(p => {
+      const avail = validDays.filter(d => personAllows(p, d)).length;
+      if (!avail) return;
+      needed += isContract(p) ? avail : Math.max(all.length / intervalOf(p), Math.min(minPerMonthOf(corridor, p), avail));
+    });
     const slots = validDays.reduce((sum, d) => sum + cap[d], 0);
     if (Math.round(needed) > slots) {
       push('error', `Kapaciteta premajhna: potrebnih je približno ${Math.round(needed)} kopanj, ` +
         `v mesecu je na voljo le ${slots} mest.`);
     }
 
-    // Osebe, vezane na en sam dan v tednu, lahko ta dan prenapolnijo.
+    // Osebe, vezane na en sam dan v tednu, lahko ta dan prenapolnijo. Pogodbena oseba zasede 1 mesto na teden na
+    // vsak svoj dovoljeni dan (s kapaciteto > 0).
     const perWeekday = {};
     active.forEach(p => {
       const a = p.allowedWeekdays || [];
-      if (a.length === 1) perWeekday[a[0]] = (perWeekday[a[0]] || 0) + 7 / intervalOf(p);
+      if (isContract(p)) {
+        (a.length ? a : [0, 1, 2, 3, 4, 5, 6]).forEach(wd => {
+          if (defaultCapacity(corridor, weekdayKind(wd)) > 0) perWeekday[wd] = (perWeekday[wd] || 0) + 1;
+        });
+      } else if (a.length === 1) perWeekday[a[0]] = (perWeekday[a[0]] || 0) + 7 / intervalOf(p);
     });
     Object.keys(perWeekday).forEach(wd => {
       const wdCap = defaultCapacity(corridor, weekdayKind(+wd));
@@ -461,7 +607,23 @@
       let prev = last[p.id] || null;
       if (!dates.length && !prev) {
         push('warn', `${p.name}: v tem mesecu ni razporejena.`, { personId: p.id });
+        if (!isContract(p)) return;
+      }
+      // Pogodba: vsak dovoljen veljaven dan; razmiki in roki se ne preverjajo.
+      if (isContract(p)) {
+        avail.filter(d => !dates.includes(d)).forEach(d => {
+          push('error', `${p.name}: ${shortDate(d)} – manjka pogodbeno kopanje.`, { date: d, personId: p.id });
+        });
         return;
+      }
+      const min = minPerMonthOf(corridor, p);
+      if (dates.length < min) {
+        if (avail.length < min) {
+          push('info', `${p.name}: v mesecu le ${nBaths(dates.length)} (najmanj ${min}; dovoljenih dni je le ` +
+            `${avail.length}).`, { personId: p.id });
+        } else {
+          push('warn', `${p.name}: v mesecu le ${nBaths(dates.length)} (najmanj ${min}).`, { personId: p.id });
+        }
       }
       dates.forEach(d => {
         if (prev) {
@@ -498,6 +660,8 @@
     DEFAULT_CAPACITY, defaultCapacity, dayKind, dayInfo, capacityOn,
     personAllows, personBlocked, isAvailable, byName,
     DEFAULT_INTERVAL, intervalOf, historyLimit, pullForwardDays, shortGap, bathGaps,
+    PRIORITY_WEIGHT, priorityOf, isContract, priorityWeight, DEFAULT_MIN_PER_MONTH, MAX_MIN_PER_MONTH, toMin,
+    corridorMinPerMonth, minPerMonthOf, nBaths,
     dayIssue, personDayIssue, scheduleKey, addMonths, prevMonth,laterScheduleKeys, hasEarlierSchedule,
     knownLastBaths, removeFutureBaths, isLocked, setLocked, unschedule, buildStart, buildSchedule, defaultBuildFrom, analyzeSchedule
   };

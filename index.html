@@ -28,7 +28,7 @@
       </div>
       <table class="list">
         <thead>
-          <tr><th>Ime</th><th>Pon–pet</th><th>Sobota</th><th>Nedelja / praznik</th><th>Izjeme</th><th>Oseb</th><th></th></tr>
+          <tr><th>Ime</th><th>Pon–pet</th><th>Sobota</th><th>Nedelja / praznik</th><th>Najmanj na mesec</th><th>Izjeme</th><th>Oseb</th><th></th></tr>
         </thead>
         <tbody id="corridor-rows"></tbody>
       </table>
@@ -49,6 +49,8 @@
             <label>Nedelja in praznik <input name="capSundayHoliday" type="number" min="0" required></label>
           </div>
         </fieldset>
+        <label>Najmanj kopanj na mesec na osebo <small>(0 = brez minimuma; pri osebi ga lahko prepišete)</small>
+          <input name="minPerMonth" type="number" min="0" max="31" required></label>
         <label>Izjeme po dnevih <small>(vsaka v svoji vrstici: datum = največ oseb, npr. <code>24.12.2026 = 0</code>;
           izjeme lahko nastavite tudi v koledarju z gumbom ✎)</small>
           <textarea name="dayOverrides" rows="3"></textarea>
@@ -114,11 +116,23 @@
         <label>Ime in priimek <input name="name" required></label>
         <label>Soba <input name="room"></label>
         <label class="move-corridor" hidden>Hodnik <select name="corridorId"></select></label>
+        <label>Pomembnost
+          <select name="priority">
+            <option value="normal">Običajna</option>
+            <option value="high">Visoka</option>
+            <option value="contract">Pogodba – vsak dovoljen dan</option>
+          </select>
+        </label>
         <label>Kopanje vsakih (dni) <input name="intervalDays" type="number" min="1" required></label>
+        <label>Najmanj kopanj na mesec <small>(prazno = po hodniku)</small>
+          <input name="minPerMonth" type="number" min="0" max="31"></label>
+        <p class="hint" id="contract-hint" hidden>Oseba s pogodbo se kopa vsak veljaven dan, ki ji je dovoljen –
+          izberite dovoljene dneve v tednu. Interval in minimum zanjo ne veljata (interval se shrani kot 7).</p>
         <fieldset>
           <legend>Dovoljeni dnevi v tednu <small>(nič izbranega = vsi dnevi)</small></legend>
           <div class="weekdays"></div>
           <p class="hint" id="interval-hint" hidden></p>
+          <p class="form-error" id="weekdays-error" hidden></p>
         </fieldset>
         <fieldset class="absences">
           <legend>Se ne more kopati <small>(npr. bolnišnica, obisk)</small></legend>

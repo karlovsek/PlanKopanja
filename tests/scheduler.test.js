@@ -360,6 +360,10 @@
     assert(current('prekratek-razmik').includes('polovice intervala (zaokroženo navzgor)'), 'kratek razmik: besedilo');
     [[9, 5], [10, 5], [7, 4]].forEach(([iv, n]) => eq(S.shortGap(p(iv)), n, 'shortGap ' + iv));
     assert(current('zaklenjeni-termini').includes('polovico intervala (zaokroženo navzgor)'), 'zaklenjeni termini: besedilo');
+    assert(current('najmanj-na-mesec').includes(`privzeto ${S.DEFAULT_MIN_PER_MONTH}, 0 = brez minimuma`), 'privzeti minimum');
+    assert(current('najmanj-na-mesec').includes('polovico intervala (zaokroženo navzgor)'), 'minimum: razmik');
+    assert(current('pomembnost').includes(`utež ${S.PRIORITY_WEIGHT.high}`), 'utež visoke pomembnosti');
+    eq(S.PRIORITY_WEIGHT.normal, 1, 'običajna utež');
   });
   test('Pravila: seznam praznikov se ujema s holidays.js', () => {
     const text = Rules.RULES.find(r => r.id === 'prazniki' && r.to === null).text.toLowerCase();
@@ -586,6 +590,96 @@
     eq(S.buildStart(2026, 10, '2026-10-01'), null);
     eq(S.buildStart(2026, 10, '2026-11-03'), null);
     eq(S.buildStart(2026, 10, ''), null);
+  });
+
+  // ---------- pomembnost, minimum na mesec, pogodba ----------
+  test('Pomembnost in minimum: pomožne funkcije', () => {
+    eq(S.priorityOf({}), 'normal');
+    eq(S.priorityOf({ priority: 'x' }), 'normal');
+    eq(S.priorityOf({ priority: 'high' }), 'high');
+    eq(S.isContract({ priority: 'contract' }), true);
+    eq(S.minPerMonthOf({}, {}), S.DEFAULT_MIN_PER_MONTH, 'privzeto');
+    eq(S.minPerMonthOf({ minPerMonth: 2 }, {}), 2, 'hodnik');
+    eq(S.minPerMonthOf({ minPerMonth: 2 }, { minPerMonth: 4 }), 4, 'oseba prepiše hodnik');
+    eq(S.minPerMonthOf({ minPerMonth: 2 }, { minPerMonth: 0 }), 0, 'oseba brez minimuma');
+    eq(S.minPerMonthOf({ minPerMonth: 2 }, { minPerMonth: 4, priority: 'contract' }), 0, 'pogodba');
+    eq(S.nBaths(1) + '|' + S.nBaths(2) + '|' + S.nBaths(3) + '|' + S.nBaths(5), '1 kopanje|2 kopanji|3 kopanja|5 kopanj');
+  });
+  test('Pogodba: vsak torek tudi pri polni kapaciteti, ne na blokiran torek, brez napake dneva v tednu', () => {
+    const p = makePersons(30).concat([{ id: 'k', corridorId: 'c1', name: 'Pogodbena', intervalDays: 2,
+      allowedWeekdays: [2], priority: 'contract', blockedDates: ['2026-12-15'], active: true }]);
+    const r = S.buildSchedule(c, p, 2026, 12, {});
+    eq(datesOf(r.days, 'k').join(), ['2026-12-01', '2026-12-08', '2026-12-22', '2026-12-29'].join());
+    Object.keys(r.days).forEach(d => assert(r.days[d].length <= S.capacityOn(c, d), d));
+    const mine = r.warnings.filter(w => w.personId === 'k' || /torek/.test(w.text));
+    eq(mine.length, 0, JSON.stringify(mine));
+  });
+  test('Pogodba: manjkajoče kopanje je napaka, razmiki se ne javljajo', () => {
+    const p = [{ id: 'k', corridorId: 'c1', name: 'Pogodbena', allowedWeekdays: [2], priority: 'contract', active: true }];
+    const w = S.analyzeSchedule(c, p, 2026, 12, { '2026-12-01': ['k'], '2026-12-15': ['k'], '2026-12-22': ['k'], '2026-12-29': ['k'] }, {});
+    eq(w.length, 1, JSON.stringify(w));
+    eq(w[0].level, 'error');
+    eq(w[0].text, 'Pogodbena: 8. 12. – manjka pogodbeno kopanje.');
+    eq(w[0].date, '2026-12-08');
+  });
+  test('Minimum: scenarij december (23 oseb, 3 na delavnik in soboto, ena pogodbena) – vsak vsaj 3', () => {
+    const c3 = corridor({ capacity: { weekday: 3, saturday: 3, sundayHoliday: 0 } });
+    const p = makePersons(22).map((x, i) => Object.assign(x, { intervalDays: i < 8 ? 7 : 10 }));
+    p.push({ id: 'k', corridorId: 'c1', name: 'Pogodbena', intervalDays: 2, allowedWeekdays: [2], priority: 'contract', active: true });
+    // Zgodovina iz novembra, da roki niso razporejeni enakomerno.
+    const nov = S.buildSchedule(c3, p, 2026, 11, {});
+    const r = S.buildSchedule(c3, p, 2026, 12, { 'c1|2026-11': { days: nov.days } });
+    p.forEach(x => assert(datesOf(r.days, x.id).length >= 3, x.name + ': ' + datesOf(r.days, x.id).join(', ')));
+    eq(datesOf(r.days, 'k').length, 5, 'pogodba vsak torek');
+    Object.keys(r.days).forEach(d => assert(r.days[d].length <= S.capacityOn(c3, d), d));
+    assert(!r.warnings.some(w => /najmanj/.test(w.text)), JSON.stringify(r.warnings.filter(w => /najmanj/.test(w.text))));
+  });
+  test('Minimum: prepis pri osebi (4) ima prednost, 0 = brez minimuma', () => {
+    const c1 = corridor({ capacity: { weekday: 1, saturday: 0, sundayHoliday: 0 } });
+    const p = makePersons(7, { intervalDays: 14 });
+    p[0].minPerMonth = 4;
+    p[1].minPerMonth = 0;
+    const r = S.buildSchedule(c1, p, 2026, 10, {});
+    assert(datesOf(r.days, 'p0').length >= 4, 'p0: ' + datesOf(r.days, 'p0').join(', '));
+    p.slice(2).forEach(x => assert(datesOf(r.days, x.id).length >= 2, x.id + ': ' + datesOf(r.days, x.id).join(', ')));
+    const w = S.analyzeSchedule(c1, p, 2026, 10, r.days, {});
+    assert(!w.some(x => x.personId === 'p1' && /najmanj/.test(x.text)), 'brez minimuma ni opozorila');
+  });
+  test('Minimum: opozorilo »le N kopanj«, informacija, če je dovoljenih dni premalo', () => {
+    const p = makePersons(1);
+    const w = S.analyzeSchedule(c, p, 2026, 10, { '2026-10-05': ['p0'], '2026-10-15': ['p0'] }, {});
+    const m = w.find(x => /najmanj/.test(x.text));
+    eq(m && m.text, 'Oseba 00: v mesecu le 2 kopanji (najmanj 3).');
+    eq(m.level, 'warn');
+    p[0].allowedWeekdays = [2];
+    p[0].blockedDates = ['2026-10-13', '2026-10-20', '2026-10-27'];
+    const w2 = S.analyzeSchedule(c, p, 2026, 10, { '2026-10-06': ['p0'] }, {});
+    const m2 = w2.find(x => /najmanj/.test(x.text));
+    eq(m2 && m2.level, 'info', JSON.stringify(w2));
+  });
+  test('Visoka pomembnost: pri sporu za zadnje mesto ima prednost', () => {
+    const c1 = corridor({ capacity: { weekday: 1, saturday: 0, sundayHoliday: 0 }, minPerMonth: 0 });
+    const p = makePersons(2);
+    const prev = { 'c1|2026-09': { days: { '2026-09-24': ['p0', 'p1'] } } };
+    // Obe imata rok 4. 10. (nedelja), mest je le za eno na dan: prva dobi mesto bližje roku.
+    const first = () => {
+      const r = S.buildSchedule(c1, p, 2026, 10, prev);
+      return S.monthDays(2026, 10).map(d => (r.days[d] || [])[0]).find(Boolean);
+    };
+    eq(first(), 'p0', 'brez pomembnosti po imenu');
+    p[1].priority = 'high';
+    eq(first(), 'p1', 'visoka pomembnost');
+  });
+  test('Uvoz JSON: pomembnost in minimum', () => {
+    const st = St.normalize({ corridors: [{ id: 'a' }, { id: 'b', minPerMonth: 5, capacity: {}, dayOverrides: {} }, { id: 'c', minPerMonth: -1 }],
+      persons: [{ id: 'x', priority: 'high', minPerMonth: '4' }, { id: 'y', priority: 'vip', minPerMonth: 99 }, { id: 'z', priority: 'contract', minPerMonth: 0 }] });
+    eq(st.corridors.map(x => x.minPerMonth).join(), [S.DEFAULT_MIN_PER_MONTH, 5, S.DEFAULT_MIN_PER_MONTH].join());
+    const [x, y, z] = st.persons;
+    eq(x.priority, 'high');
+    eq(x.minPerMonth, 4);
+    assert(!('priority' in y) && !('minPerMonth' in y), JSON.stringify(y));
+    eq(z.priority, 'contract');
+    eq(z.minPerMonth, 0);
   });
 
   // ---------- izpis ----------

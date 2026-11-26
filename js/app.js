@@ -1285,6 +1285,24 @@
     renderSchedule();
   });
 
+  // Klik kjerkoli izven koledarja prekliče izbrano ploščico oz. označbo. Izjemi sta vrstica povzetka in opozorilo, ki
+  // izbiro nastavita (ali preklopita) sami. Pot dogodka (composedPath) je določena ob kliku, zato velja tudi, če je
+  // obdelava klika koledar medtem izrisala na novo.
+  document.addEventListener('click', e => {
+    if (!selection && !highlight) return;
+    // Elementi so lahko že odklopljeni (izrisani na novo), zato se ne uporablja selektor s predniki.
+    const path = e.composedPath().filter(n => n instanceof Element);
+    const has = test => path.some(test);
+    const keep = has(n => n.id === 'calendar' || n.tagName === 'DIALOG')
+      || (has(n => n.id === 'schedule-summary') && has(n => n.tagName === 'TBODY'))
+      || (has(n => n.id === 'schedule-warnings') && has(n => n.tagName === 'LI' && n.classList.contains('clickable')));
+    if (keep) return;
+    clearMark();
+    // Pobriše se le sporočilo o izbiri/označbi, ne pa status gumba, ki je bil kliknjen (npr. Razveljavi).
+    if (/^(Izbrano|Označen)/.test($('#schedule-status').textContent)) setStatus('', null);
+    renderSchedule();
+  });
+
   // Izbrana ploščica (in z njo označeni termini ter cilji premika) in označba iz opozorila se ne natisneta – tudi pri
   // tiskanju s Ctrl+P.
   // V desni kot naslova se vpiše čas tiskanja.

@@ -1071,7 +1071,15 @@
         onclick: () => selectFromSummary(p.id, ds),
         onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); selectFromSummary(p.id, ds); } }
       }, [
-        el('td', {}, [p.name, priorityTag(p)]),
+        el('td', {}, [
+          // Urejanje osebe (isto okno kot Osebe → Uredi); klik ne izbere vrstice.
+          el('button', {
+            type: 'button', class: 'edit-person', title: 'Uredi osebo', 'aria-label': 'Uredi osebo ' + p.name, text: '✎',
+            onclick: ev => { ev.stopPropagation(); openPersonDialog(p); },
+            onkeydown: ev => ev.stopPropagation()
+          }),
+          p.name, priorityTag(p)
+        ]),
         el('td', { text: p.room || '' }),
         el('td', { text: contract ? '–' : String(S.intervalOf(p)) }),
         el('td', { class: 'count', text: countText }),

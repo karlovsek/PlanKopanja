@@ -105,54 +105,6 @@
         <tbody id="person-rows"></tbody>
       </table>
 
-      <dialog id="person-dialog" class="modal">
-      <form id="person-form" class="card">
-        <div class="modal-head">
-          <h3 id="person-form-title">Nova oseba</h3>
-          <button type="button" class="modal-close" title="Zapri" aria-label="Zapri">×</button>
-        </div>
-        <p class="status ok" id="person-added" hidden></p>
-        <input type="hidden" name="id">
-        <label>Ime in priimek <input name="name" required></label>
-        <label>Soba <input name="room"></label>
-        <label class="move-corridor" hidden>Hodnik <select name="corridorId"></select></label>
-        <label>Pomembnost
-          <select name="priority">
-            <option value="normal">Običajna</option>
-            <option value="high">Visoka</option>
-            <option value="contract">Pogodba – vsak dovoljen dan</option>
-          </select>
-        </label>
-        <label>Kopanje vsakih (dni) <input name="intervalDays" type="number" min="1" required></label>
-        <label>Najmanj kopanj na mesec <small>(prazno = po hodniku)</small>
-          <input name="minPerMonth" type="number" min="0" max="31"></label>
-        <p class="hint" id="contract-hint" hidden>Oseba s pogodbo se kopa vsak veljaven dan, ki ji je dovoljen –
-          izberite dovoljene dneve v tednu. Interval in minimum zanjo ne veljata (interval se shrani kot 7).</p>
-        <fieldset>
-          <legend>Dovoljeni dnevi v tednu <small>(nič izbranega = vsi dnevi)</small></legend>
-          <div class="weekdays"></div>
-          <p class="hint" id="interval-hint" hidden></p>
-          <p class="form-error" id="weekdays-error" hidden></p>
-        </fieldset>
-        <fieldset class="absences">
-          <legend>Se ne more kopati <small>(npr. bolnišnica, obisk)</small></legend>
-          <div class="absence-add">
-            <label>Od <input type="date" name="absFrom"></label>
-            <label>Do <input type="date" name="absTo"></label>
-            <button type="button" class="small" id="btn-add-absence">Dodaj</button>
-          </div>
-          <p class="form-error" id="absence-error" hidden></p>
-          <ul class="absence-list"></ul>
-        </fieldset>
-        <label class="check"><input type="checkbox" name="active" checked> Aktivna (vključena v razpored)</label>
-        <label>Opomba <input name="note"></label>
-        <div class="buttons">
-          <button type="submit" class="primary">Shrani</button>
-          <button type="submit" value="next" class="save-next">Shrani in dodaj novo</button>
-          <button type="button" class="cancel">Prekliči</button>
-        </div>
-      </form>
-      </dialog>
 
       <dialog id="import-dialog" class="modal">
       <form id="import-form" class="card">
@@ -237,6 +189,56 @@
       <div id="rules-list"></div>
     </section>
   </main>
+
+  <!-- Okno osebe je zunaj zavihkov, ker se odpre tudi iz zavihka Razpored (povzetek). -->
+  <dialog id="person-dialog" class="modal">
+  <form id="person-form" class="card">
+    <div class="modal-head">
+      <h3 id="person-form-title">Nova oseba</h3>
+      <button type="button" class="modal-close" title="Zapri" aria-label="Zapri">×</button>
+    </div>
+    <p class="status ok" id="person-added" hidden></p>
+    <input type="hidden" name="id">
+    <label>Ime in priimek <input name="name" required></label>
+    <label>Soba <input name="room"></label>
+    <label class="move-corridor" hidden>Hodnik <select name="corridorId"></select></label>
+    <label>Pomembnost
+      <select name="priority">
+        <option value="normal">Običajna</option>
+        <option value="high">Visoka</option>
+        <option value="contract">Pogodba – vsak dovoljen dan</option>
+      </select>
+    </label>
+    <label>Kopanje vsakih (dni) <input name="intervalDays" type="number" min="1" required></label>
+    <label>Najmanj kopanj na mesec <small>(prazno = po hodniku)</small>
+      <input name="minPerMonth" type="number" min="0" max="31"></label>
+    <p class="hint" id="contract-hint" hidden>Oseba s pogodbo se kopa vsak veljaven dan, ki ji je dovoljen –
+      izberite dovoljene dneve v tednu. Interval in minimum zanjo ne veljata (interval se shrani kot 7).</p>
+    <fieldset>
+      <legend>Dovoljeni dnevi v tednu <small>(nič izbranega = vsi dnevi)</small></legend>
+      <div class="weekdays"></div>
+      <p class="hint" id="interval-hint" hidden></p>
+      <p class="form-error" id="weekdays-error" hidden></p>
+    </fieldset>
+    <fieldset class="absences">
+      <legend>Se ne more kopati <small>(npr. bolnišnica, obisk)</small></legend>
+      <div class="absence-add">
+        <label>Od <input type="date" name="absFrom"></label>
+        <label>Do <input type="date" name="absTo"></label>
+        <button type="button" class="small" id="btn-add-absence">Dodaj</button>
+      </div>
+      <p class="form-error" id="absence-error" hidden></p>
+      <ul class="absence-list"></ul>
+    </fieldset>
+    <label class="check"><input type="checkbox" name="active" checked> Aktivna (vključena v razpored)</label>
+    <label>Opomba <input name="note"></label>
+    <div class="buttons">
+      <button type="submit" class="primary">Shrani</button>
+      <button type="submit" value="next" class="save-next">Shrani in dodaj novo</button>
+      <button type="button" class="cancel">Prekliči</button>
+    </div>
+  </form>
+  </dialog>
 
   <script src="js/holidays.js"></script>
   <script src="js/scheduler.js"></script>

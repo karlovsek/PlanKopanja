@@ -242,6 +242,8 @@ tr.filters input, tr.filters select { width: 100%; min-width: 4rem; font-size: 0
 .card .capacity-row label > input:not([type=checkbox]) { width: 6rem; }
 .edit-cap { border: 0; background: transparent; padding: 0 0.15rem; font-size: 0.85rem; color: var(--muted); opacity: 0.55; }
 .edit-cap:hover { opacity: 1; color: var(--accent); }
+.edit-person { border: 0; background: transparent; padding: 0 0.35rem 0 0; font-size: 0.9rem; color: var(--muted); opacity: 0.6; }
+.edit-person:hover, .edit-person:focus-visible { opacity: 1; color: var(--accent); }
 .day.override { border-style: dashed; border-color: #8a63d2; }
 .day.override .day-note { color: #6f42c1; }
 .cap-edit { background: #f6f2fd; border: 1px solid #d8c9f3; border-radius: 4px; padding: 0.3rem; font-size: 0.85rem; }

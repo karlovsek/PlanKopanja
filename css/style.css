@@ -207,7 +207,9 @@ tr.filters input, tr.filters select { width: 100%; min-width: 4rem; font-size: 0
 /* Oseba pod minimumom kopanj na mesec (pogodba: manjka kopanje). */
 #schedule-summary tbody tr.below-min td { background: #fff4e0; }
 #schedule-summary tbody tr.below-min td.count { color: var(--warn); font-weight: 600; }
-#schedule-summary tbody tr:hover td { background: var(--accent-soft); }
+#schedule-summary tbody tr { cursor: pointer; }
+#schedule-summary tbody tr:hover td, #schedule-summary tbody tr.active td { background: var(--accent-soft); }
+#schedule-summary tbody tr.active td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 /* line-height: 0 – nadpisana številka ne poviša vrstice (ploščice ostanejo enako visoke). */
 .note-ref { font-size: 0.7em; font-weight: 700; color: var(--accent); margin-left: 1px; line-height: 0; }
 .chip.selected .note-ref { color: #fff; }

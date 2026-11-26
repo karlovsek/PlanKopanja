@@ -1061,7 +1061,15 @@
           text: g.fromPrev ? '(' + g.days + ')' : String(g.days)
         }));
       });
-      return el('tr', { class: [p.active === false ? 'inactive' : '', below ? 'below-min' : ''].join(' ').trim() }, [
+      const mark = selection || highlight;
+      const cls = [p.active === false ? 'inactive' : '', below ? 'below-min' : '',
+        mark && mark.personId === p.id ? 'active' : ''];
+      return el('tr', {
+        class: cls.filter(Boolean).join(' '), tabindex: 0,
+        title: 'Pokaži v koledarju (izbere prvi termin; ponovni klik prekliče)',
+        onclick: () => selectFromSummary(p.id, ds),
+        onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); selectFromSummary(p.id, ds); } }
+      }, [
         el('td', {}, [p.name, priorityTag(p)]),
         el('td', { text: p.room || '' }),
         el('td', { text: contract ? '–' : String(S.intervalOf(p)) }),
@@ -1109,6 +1117,28 @@
     save();
     setStatus(msgs.length ? 'Opozorilo: ' + msgs.join(' ') : okText, msgs.length ? 'warn' : 'ok');
     renderSchedule();
+  }
+
+  // Klik na vrstico povzetka: kot klik na prvi termin osebe v koledarju (izbere ga, ostali termini so označeni)
+  // in pomik na koledar. Oseba brez terminov se le označi (kot iz opozorila).
+  function selectFromSummary(id, dates) {
+    const mark = selection || highlight;
+    if (mark && mark.personId === id) {
+      selection = null;
+      highlight = null;
+      setStatus('', null);
+      renderSchedule();
+    } else if (dates.length) {
+      onChipClick(dates[0], id);
+    } else {
+      toggleHighlight({ personId: id });
+      return;
+    }
+    const target = $('#calendar .chip.selected');
+    if (target) target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // Povzetek je izrisan na novo – fokus ostane na vrstici osebe.
+    const row = $('#schedule-summary tr.active');
+    if (row) row.focus({ preventScroll: true });
   }
 
   function onChipClick(d, id) {

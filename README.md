@@ -49,7 +49,8 @@ Podatki se shranjujejo v brskalnik (`localStorage`) – **redno izvozite varnost
    - Mesece sestavljajte po vrsti. Če razpored prejšnjega meseca manjka, aplikacija pred sestavo vpraša za
      potrditev. Ko razpored meseca spremenite (sestava, ročni popravek, brisanje), dobijo kasnejši meseci
      istega hodnika opozorilo, da so morda zastareli; opozorilo izgine, ko jih znova sestavite.
-   - **Natisni** natisne koledar na list A4 (ležeče).
+   - **Natisni** natisne koledar na list A4 (ležeče). Če je vsebine preveč, se koledar samodejno pomanjša, da
+     gre na eno stran.
 4. **Varnostna kopija** – izvoz/uvoz vseh podatkov v datoteko JSON. Če varnostna kopija še ni bila izvožena ali je
    od zadnjega izvoza minilo vsaj 7 dni, se v glavi aplikacije pokaže opomnik (klik nanj odpre ta zavihek).
 5. **Pravila razporejanja** – podroben opis pravil sestavljanja koledarja. Pri vsakem pravilu je navedeno, od kdaj

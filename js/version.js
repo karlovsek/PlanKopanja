@@ -3,8 +3,8 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.0.0';
-  const DATE = '2026-11-26';
+  const VERSION = '1.0.1';
+  const DATE = '2026-12-30';
 
   const api = { VERSION, DATE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

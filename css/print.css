@@ -1,0 +1,30 @@
+/* Tiskani slog. V index.html je vključen z media="print"; fitPrint() v app.js ga za meritev višine začasno vklopi tudi
+   na zaslonu (pri file:// pravil v slogu iz JS ni mogoče brati, atribut media pa je mogoče spremeniti). */
+.print-only { display: inline; }
+.schedule-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+#print-time { font-size: 9pt; white-space: nowrap; }
+@page { size: A4 landscape; margin: 10mm; }
+body { background: #fff; font-size: 10pt; }
+/* Natisne se odprti zavihek (gumb »Natisni« je v Razporedu; Ctrl+P natisne tudi npr. Pravila razporejanja). */
+.no-print, header, .tab[hidden], dialog { display: none !important; }
+main { padding: 0; max-width: none; }
+h2 { font-size: 15pt; margin: 0 0 4mm; }
+#calendar { gap: 0; border-left: 1px solid #000; border-top: 1px solid #000; }
+.cal-head { color: #000; border-right: 1px solid #000; border-bottom: 1px solid #000; padding: 1mm; }
+.day { border: 0; border-right: 1px solid #000; border-bottom: 1px solid #000; border-radius: 0; min-height: 27mm; padding: 1mm 1.5mm; break-inside: avoid; box-shadow: none; }
+.day.blank { border-right: 1px solid #000; border-bottom: 1px solid #000; }
+.day.excluded { background: #e6e6e6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.chip { background: none !important; border: 0; padding: 0; font-size: 9.5pt; color: #000 !important; }
+.chip .room { color: #333 !important; }
+.chip .x, .chip .lock, .add-btn, .block-btn, .day-actions select, .day-count, .edit-cap { display: none !important; }
+.day-note { color: #333; }
+.day.override { border-style: none solid solid none; border-color: #000; }
+/* Z legendo opomb so celice nižje in pisava ploščic manjša: prihrani prostor, preden fitPrint() pomanjša vse. */
+#calendar.has-notes .day { min-height: 22mm; }
+#calendar.has-notes .chip { font-size: 9pt; }
+.note-ref { color: #000 !important; }
+#schedule-notes { break-inside: avoid; }
+#schedule-notes h3 { font-size: 10pt; margin: 2mm 0 0.5mm; }
+#schedule-notes ul.notes { font-size: 8.5pt; columns: 3; margin: 0; line-height: 1.25; }
+/* Pomanjšava, da gre koledar na eno stran; vrednost izračuna fitPrint() v app.js. */
+#calendar, #schedule-notes { zoom: var(--print-zoom, 1); }

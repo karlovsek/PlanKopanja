@@ -1306,12 +1306,40 @@
     renderSchedule();
   });
 
+  // Uporabna površina lista A4 ležeče z robovi 10 mm (@page v print.css) je 277 × 190 mm; 4 mm višine so rezerva.
+  const PRINT_WIDTH_MM = 277;
+  const PRINT_HEIGHT_MM = 186;
+  const PRINT_ZOOM_STEP = 2; // v odstotkih
+  const PRINT_ZOOM_MIN = 60; // v odstotkih; manjši natis ne bi bil več berljiv
+  const PX_PER_MM = 96 / 25.4;
+
+  // Koledar (z opombami) pomanjša le toliko, da gre natis na eno stran. Za meritev začasno vklopi tiskani slog.
+  function fitPrint() {
+    const tab = $('#tab-schedule');
+    if (tab.hidden) return;
+    const css = $('#print-css');
+    const scroll = [window.scrollX, window.scrollY];
+    try {
+      css.media = 'all';
+      tab.style.width = PRINT_WIDTH_MM + 'mm';
+      for (let pct = 100; pct >= PRINT_ZOOM_MIN; pct -= PRINT_ZOOM_STEP) {
+        tab.style.setProperty('--print-zoom', pct / 100);
+        if (tab.getBoundingClientRect().height <= PRINT_HEIGHT_MM * PX_PER_MM) break;
+      }
+    } finally {
+      css.media = 'print';
+      tab.style.width = '';
+      window.scrollTo(...scroll); // nižja vsebina med meritvijo lahko premakne drsnik
+    }
+  }
+
   // Izbrana ploščica (in z njo označeni termini ter cilji premika) in označba iz opozorila se ne natisneta – tudi pri
   // tiskanju s Ctrl+P.
   // V desni kot naslova se vpiše čas tiskanja.
   window.addEventListener('beforeprint', () => {
     if (selection || highlight) { clearMark(); renderSchedule(); }
     $('#print-time').textContent = 'Natisnjeno: ' + fmtDateTime(new Date());
+    fitPrint();
   });
   $('#btn-print').addEventListener('click', () => window.print());
 

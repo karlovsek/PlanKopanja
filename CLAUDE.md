@@ -28,6 +28,11 @@ export/import via `document`, `Blob`, `FileReader`) uses browser APIs only insid
 follows the same export pattern; under Node only `normalize()` is usable and tested. `app.js` (UI: tabs, dialogs,
 calendar, print; no global) is browser-only.
 
+**Print**: print styles live in `css/print.css` (`<link id="print-css" media="print">`), not in `style.css`. On
+`beforeprint`, `fitPrint()` (`app.js`) temporarily sets that link to `media="all"`, measures the Razpored tab at A4
+landscape width and lowers `--print-zoom` until the calendar fits one page. Its `PRINT_*_MM` constants must match
+`@page` in `print.css`.
+
 **State** (one object, persisted as JSON in `localStorage` under key `kopalniSeznam.v1`):
 `{ version: 1, corridors: [], persons: [], schedules: {}, ui: {} }`.
 - `schedules` is keyed by `corridorId + '|' + 'YYYY-MM'` (`KSScheduler.scheduleKey`); each value is

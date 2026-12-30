@@ -1049,8 +1049,11 @@
       // Število kopanj / minimum (pogodba: / dovoljeni veljavni dnevi); vrstica pod minimumom je obarvana.
       const contract = S.isContract(p);
       const target = contract ? monthAll.filter(d => S.isAvailable(c, p, d)).length : S.minPerMonthOf(c, p);
-      const countText = contract ? ds.length + ' / ' + target + ' (pogodba)'
-        : target ? ds.length + ' / ' + target : String(ds.length);
+      const [countSuffix, titleSuffix] = contract ? [' / ' + target + ' (pogodba)', ', dovoljeni dnevi v mesecu: ' + target]
+        : target ? [' / ' + target, ', najmanj na mesec: ' + target]
+        : ['', ' (brez minimuma)'];
+      const countText = ds.length + countSuffix;
+      const countTitle = 'Razporejena kopanja: ' + ds.length + titleSuffix;
       const below = p.active !== false && ds.length < target;
       // Število dni med zaporednimi kopanji; prvi razmik (v oklepaju) je od kopanja v prejšnjem mesecu.
       const gapCells = [];
@@ -1082,7 +1085,7 @@
         ]),
         el('td', { text: p.room || '' }),
         el('td', { text: contract ? '–' : String(S.intervalOf(p)) }),
-        el('td', { class: 'count', text: countText }),
+        el('td', { class: 'count', title: countTitle, text: countText }),
         el('td', { text: ds.map(d => S.shortDate(d)).join(', ') }),
         el('td', {}, gapCells)
       ]);
